@@ -1,241 +1,250 @@
-# Depth Pro 2 (Hugging Face Space) para ComfyUI
+# Depth Pro 2 (Hugging Face Space) for ComfyUI
 
-Custom nodes que geram depth maps com o **Depth Pro 2** da Apple usando o seu Space
-`gabrielaleluia/depth-pro-2` (ZeroGPU) como backend. O ComfyUI só envia os arquivos e recebe os
-resultados: **nenhum modelo é carregado localmente e a VRAM local não é usada**.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-| Node | Entrada | Saída (salva do mesmo modo que entrou) | Endpoint do Space |
+Custom nodes that generate depth maps with Apple's **Depth Pro 2**, using the Hugging Face Space
+`gabrielaleluia/depth-pro-2` (ZeroGPU) as the backend. ComfyUI only sends the files and receives
+the results: **no model is loaded locally and no local VRAM is used**.
+
+| Node | Input | Output (saved the same way it came in) | Space endpoint |
 |---|---|---|---|
-| **Depth Pro 2 (Hugging Face Space)** | `IMAGE` (uma imagem ou um lote) | `IMAGE`/`MASK` → Save Image (PNG numerados) | `/run` |
-| **Depth Pro 2 Image Sequence (Hugging Face Space)** | pasta de imagens | pasta com **os mesmos nomes e formatos** (PNG→PNG 16-bit, TIFF→TIFF 16-bit, JPG→JPG, ...) | `/run`, um arquivo por chamada |
-| **Depth Pro 2 Video (Hugging Face Space)** | `VIDEO` (Load Video, Create Video) ou caminho | `<nome>-depth.mp4` (cor) e/ou `<nome>-depth_gray.mp4` (cinza), **mesmo fps, áudio original** + saídas `VIDEO` | `/start_video` + `/step_video` |
+| **Depth Pro 2 (Hugging Face Space)** | `IMAGE` (one image or a batch) | `IMAGE`/`MASK` → Save Image (numbered PNGs) | `/run` |
+| **Depth Pro 2 Image Sequence (Hugging Face Space)** | folder of images | folder with **the same names and formats** (PNG→16-bit PNG, TIFF→16-bit TIFF, JPG→JPG, ...) | `/run`, one file per call |
+| **Depth Pro 2 Video (Hugging Face Space)** | `VIDEO` (Load Video, Create Video) or a path | `<name>-depth.mp4` (color) and/or `<name>-depth_gray.mp4` (grayscale), **same fps, original audio** + `VIDEO` outputs | `/start_video` + `/step_video` |
 
-## Como funciona
+## How it works
 
 ```
-IMAGE (ComfyUI) ─► PNG sem perdas ─► gradio_client ─► Space /run ─► GPU do Hugging Face
-                                                                   │
-IMAGE / MASK ◄── conversão ◄── -depth16.png, -depth.png, -depth.npz ◄┘
+IMAGE (ComfyUI) ─► lossless PNG ─► gradio_client ─► Space /run ─► Hugging Face GPU
+                                                                 │
+IMAGE / MASK ◄── conversion ◄── -depth16.png, -depth.png, -depth.npz ◄┘
 ```
 
-Os nodes de imagem e de sequência usam o endpoint da aba **Imagem** do Space, identificado no `app.py`:
+The image and sequence nodes use the endpoint of the Space's **Image** tab, as defined in its `app.py`:
 
-| | Valor |
+| | Value |
 |---|---|
-| Endpoint | `/run` (função `run`, botão "Gerar depth map") |
-| Entradas | `file_path` (arquivo), `model_name` (`depthpro2-s/b/l/h`), `resize_choice` (`Original (recomendado)`, `4096` … `1024`) |
-| Saídas usadas | `downloads`: `-depth.png` (Turbo), `-depth16.png` (inverso 16-bit), `-depth.npz` (metros + focal); `info` (Markdown) |
-| Saídas ignoradas | as duas prévias `gr.Image` (webp reduzido a 1600 px) e a barra HTML (só o texto dela vira status) |
+| Endpoint | `/run` (function `run`, "Gerar depth map" button) |
+| Inputs | `file_path` (file), `model_name` (`depthpro2-s/b/l/h`), `resize_choice` (`Original (recomendado)`, `4096` … `1024`) |
+| Outputs used | `downloads`: `-depth.png` (Turbo), `-depth16.png` (16-bit inverse depth), `-depth.npz` (meters + focal length); `info` (Markdown) |
+| Outputs ignored | the two `gr.Image` previews (webp reduced to 1600 px) and the HTML progress bar (only its text is used as status) |
 
-O node de vídeo usa a aba **Vídeo** do jeito que o navegador usa: `/start_video` (mesmos três
-parâmetros; o id do job fica num `gr.State`, que o `gradio_client` mantém na sessão) e depois
-`/step_video` repetidamente, um bloco de GPU por chamada, até o Space responder "Concluído". É o
-modo oficial *buffered* (clipes de 16 frames com 4 de sobreposição e transição suave), com o mesmo
-resultado da CLI. Se o node for cancelado, ele chama `/cancel_video` para liberar o job no Space.
+The video node drives the Space's **Video** tab the way the browser does: `/start_video` (same three
+parameters; the job id lives in a `gr.State`, which `gradio_client` keeps in its session), then
+`/step_video` repeatedly, one GPU chunk per call, until the Space reports it is done. This is the
+official *buffered* mode (16-frame clips overlapping by 4, cross-faded), with the same result as the
+CLI. If the node is cancelled, it calls `/cancel_video` to release the job on the Space.
 
-Antes de cada execução o node lê a API ao vivo (`view_api`) e confere se `/run` existe com esses
-parâmetros e se o modelo escolhido está carregado no Space (variável `MODELS`). Se o Space mudar,
-o erro diz o que mudou em vez de falhar silenciosamente.
+Before each run the node reads the live API (`view_api`) and checks that the endpoints exist with
+these parameters and that the chosen model is loaded on the Space (its `MODELS` variable). If the
+Space changes, the error says what changed instead of failing silently.
 
-## Arquivos
+## Files
 
 ```
 comfyui-depthpro2-remote/
-├── __init__.py              registro dos nodes no ComfyUI
-├── nodes.py                 os 3 nodes (imagem/lote, sequência, vídeo)
-├── space_client.py          conexão com o Space: token, acordar, fila, timeout, retries, erros, /run
-├── video_client.py          modo vídeo do Space: /start_video, /step_video, /cancel_video
-├── image_utils.py           conversões IMAGE ⇄ PNG / PNG 16-bit
-├── media_utils.py           sequências (nomes, formatos, 16 bits) e áudio do vídeo (ffmpeg/PyAV)
-├── turbo_gray.py            vídeo Turbo do Space → vídeo em cinza (tabela turbo invertida, local)
-├── requirements.txt         gradio_client 2.x e huggingface_hub 1.x (sem torch, sem modelo)
-├── pyproject.toml           metadados (ComfyUI Registry / Manager)
-├── config.example.json      modelo de configuração (copie para config.json)
-├── .gitignore               mantém config.json (token) fora do git
+├── __init__.py              registers the nodes with ComfyUI
+├── nodes.py                 the 3 nodes (image/batch, sequence, video)
+├── space_client.py          Space connection: token, wake-up, queue, timeout, retries, errors, /run
+├── video_client.py          the Space's video mode: /start_video, /step_video, /cancel_video
+├── image_utils.py           IMAGE ⇄ PNG / 16-bit PNG conversions
+├── media_utils.py           sequences (names, formats, 16 bits) and video audio (ffmpeg/PyAV)
+├── turbo_gray.py            Turbo video from the Space → grayscale video (inverted turbo table, local)
+├── requirements.txt         gradio_client 2.x and huggingface_hub 1.x (no torch, no model)
+├── pyproject.toml           metadata (ComfyUI Registry / Manager)
+├── config.example.json      configuration template (copy to config.json)
+├── .gitignore               keeps config.json (token) out of git
+├── README.md / README.pt-BR.md
 └── workflows/
-    ├── depthpro2_remote_example.json                 só imagem: Load Image → Depth Pro 2 → Preview/Save
-    └── depthpro2_remote_image_sequence_video.json    os 3 modos num workflow só
+    └── depthpro2_remote_image_sequence_video.json    image, image sequence and video in one workflow
 ```
 
-## Instalação
+## Installation
 
-1. Copie a pasta `comfyui-depthpro2-remote` para `ComfyUI/custom_nodes/`.
-2. Instale as dependências **no Python do ComfyUI**:
-   - ComfyUI portable (Windows), na pasta `ComfyUI_windows_portable`:
+1. Copy the `comfyui-depthpro2-remote` folder to `ComfyUI/custom_nodes/` (or `git clone` it there).
+2. Install the dependencies **into ComfyUI's Python**:
+   - ComfyUI portable (Windows), from the `ComfyUI_windows_portable` folder:
      ```
      python_embeded\python.exe -m pip install -r ComfyUI\custom_nodes\comfyui-depthpro2-remote\requirements.txt
      ```
-   - Instalação com venv: ative o venv do ComfyUI e rode
+   - venv install: activate ComfyUI's venv and run
      `pip install -r custom_nodes/comfyui-depthpro2-remote/requirements.txt`.
-3. Reinicie o ComfyUI. Os nodes aparecem na categoria *Depth Pro 2* (ou procure por "Depth Pro"
-   com duplo clique no canvas).
+3. Restart ComfyUI. The nodes are in the *Depth Pro 2* category (or double-click the canvas and
+   search for "Depth Pro").
 
-Para o áudio dos vídeos, o node usa o `ffmpeg` (do PATH, ou o `imageio-ffmpeg` que vem com o
-VideoHelperSuite) e, sem ele, o PyAV do próprio ComfyUI (só cópia, sem conversão).
+For video audio and grayscale conversion the node uses `ffmpeg` (from PATH, or the
+`imageio-ffmpeg` that ships with VideoHelperSuite) and, without it, ComfyUI's own PyAV (audio is
+then stream-copied only, never converted).
 
-## Configurar o Space e o token
+## Configuring the Space and the token
 
-**Space.** O campo `space` do node já vem com `gabrielaleluia/depth-pro-2`. Aceita também
-`https://huggingface.co/spaces/dono/nome` ou a URL direta `https://dono-nome.hf.space`. Se deixar
-o campo vazio, o node usa a variável de ambiente `DEPTHPRO2_SPACE` ou o `space` do `config.json`.
+**Space.** The node's `space` field defaults to `gabrielaleluia/depth-pro-2`. It also accepts
+`https://huggingface.co/spaces/owner/name` or the direct URL `https://owner-name.hf.space`. If the
+field is empty, the node uses the `DEPTHPRO2_SPACE` environment variable or `space` from
+`config.json`.
 
-**Token.** O Space é público, então o token não é obrigatório, mas é **recomendado**: sem token, o
-ZeroGPU conta as chamadas na cota anônima (cerca de 2 min de GPU por dia); com token, conta na sua
-conta (5 min/dia free, 40 min/dia PRO). Um token **read** basta
-(<https://huggingface.co/settings/tokens>). O node procura, nesta ordem:
+**Token.** If the Space is **private**, a token is **required** and must have access to it (without
+one, the Space is reported as "not found"). If it is public, the token is optional but
+**recommended**: without a token, ZeroGPU counts calls against the anonymous quota (about 2 GPU
+minutes per day); with one, against your account (5 min/day free, 40 min/day PRO). A **read** token
+is enough (<https://huggingface.co/settings/tokens>). The node looks for it in this order:
 
-1. variável de ambiente `DEPTHPRO2_HF_TOKEN`;
-2. variável de ambiente `HF_TOKEN`;
-3. `hf_token` em `config.json` na pasta do node (copie de `config.example.json`);
-4. o token salvo por `hf auth login` (o mesmo que você já usa para o push do Space).
+1. environment variable `DEPTHPRO2_HF_TOKEN`;
+2. environment variable `HF_TOKEN`;
+3. `hf_token` in `config.json` in the node's folder (copy it from `config.example.json`);
+4. the token saved by `hf auth login`.
 
-O token **nunca** é um campo do node, porque os valores dos campos ficam gravados dentro do JSON do
-workflow e dos PNGs salvos pelo Save Image. O `config.json` está no `.gitignore`. A forma mais
-simples no Windows, se você já fez `hf auth login`, é não fazer nada. Para usar uma variável:
+The token is **never** a node field, because field values are stored inside workflow JSON files and
+inside the PNGs written by Save Image. `config.json` is in `.gitignore`. On Windows, to use an
+environment variable:
 
 ```
 setx DEPTHPRO2_HF_TOKEN "hf_..."
 ```
 
-(feche e reabra o terminal/ComfyUI depois). A primeira linha do log do node mostra de onde o
-token foi lido, sem mostrar o token.
+(then close and reopen the terminal/ComfyUI). The node's first log line shows where the token was
+read from, without showing the token.
 
-## Uso no workflow
+## Using it in a workflow
 
-Arraste `workflows/depthpro2_remote_image_sequence_video.json` para o canvas. Ele tem três grupos;
-o 1 vem ativo e o 2 e o 3 vêm desativados (selecione os nodes do grupo e use **Ctrl+M** para
-ativar). Deixe ativo só o que for usar, porque um node sem entrada válida interrompe a fila.
+Drag `workflows/depthpro2_remote_image_sequence_video.json` onto the canvas. It has three groups;
+group 1 is active and groups 2 and 3 are muted (select the group's nodes and press **Ctrl+M** to
+enable them). Keep active only what you use: a node without a valid input stops the queue.
 
-### 1 · Imagem ou lote
+### 1 · Image or batch
 
-**Load Image** → `image` → `depth` em **Save Image** (ou Preview Image, ou ControlNet depth).
-Um lote vindo de outro node (Load Images do VideoHelperSuite, por exemplo) também funciona: cada
-imagem é uma chamada, e o Save Image grava os PNG numerados.
+**Load Image** → `image` → `depth` into **Save Image** (or Preview Image, or a depth ControlNet).
+A batch from another node (e.g. VideoHelperSuite's Load Images) works too: each image is one call,
+and Save Image writes numbered PNGs.
 
-| Campo | Padrão | Efeito |
+| Field | Default | Effect |
 |---|---|---|
-| `space` | `gabrielaleluia/depth-pro-2` | Space usado |
-| `model` | `depthpro2-h` | H+ (mais preciso), L, B, S (mais rápido) |
-| `max_resolution` | `Original (recomendado)` | Redução feita no Space; use só se faltar memória/tempo de GPU |
-| `normalization` | `space` | `space`: escala do PNG 16-bit do Space (estável entre imagens); `min_max`: estica cada imagem para 0–1 |
-| `invert` | não | Preto = perto |
-| `match_input_size` | sim | Se o Space reduziu a imagem, a saída volta ao tamanho da entrada |
-| `timeout_seconds` | 600 | Tempo máximo por imagem (fila + processamento) |
-| `retries` | 2 | Novas tentativas em erros temporários (conexão, fila cheia, "No GPU was available") |
-| `save_npz` | não | Salva a profundidade métrica (metros) + focal em `ComfyUI/output/depthpro2/` |
-| `wake_timeout_seconds` | 900 | Espera do Space acordar/iniciar (ele carrega os 4 modelos na partida) |
+| `space` | `gabrielaleluia/depth-pro-2` | Space used |
+| `model` | `depthpro2-h` | H+ (most accurate), L, B, S (fastest) |
+| `max_resolution` | `Original (recomendado)` | Downscaling done on the Space; use only when GPU memory or time runs short |
+| `normalization` | `space` | `space`: the Space's 16-bit PNG scale (stable across images); `min_max`: stretches each image to 0–1 |
+| `invert` | off | Black = near |
+| `match_input_size` | on | If the Space downscaled the image, the output is resized back to the input size (turn it off to get the processed resolution) |
+| `timeout_seconds` | 600 | Maximum time per image (queue + processing) |
+| `retries` | 2 | Retries on transient errors (connection, full queue, "No GPU was available") |
+| `save_npz` | off | Saves metric depth (meters) + focal length to `ComfyUI/output/depthpro2/` |
+| `wake_timeout_seconds` | 900 | How long to wait for the Space to wake up/start (it loads 4 models at startup) |
 
-| Saída | Tipo | Conteúdo |
+| Output | Type | Content |
 |---|---|---|
-| `depth` | IMAGE | Inverso da profundidade em cinza, branco = perto, do PNG **16-bit** (float, sem banding) |
-| `depth_color` | IMAGE | Mapa Turbo do Space (vermelho = perto) |
-| `depth_mask` | MASK | O mesmo `depth`, 1 canal |
-| `focal_length_px` | FLOAT | Focal estimada (1ª imagem do lote) |
-| `info` | STRING | Resumo do Space (modelo, resolução, faixa em metros, tempos) |
+| `depth` | IMAGE | Grayscale inverse depth, white = near, from the **16-bit** PNG (float, no banding) |
+| `depth_color` | IMAGE | The Space's Turbo map (red = near) |
+| `depth_mask` | MASK | The same `depth`, 1 channel |
+| `focal_length_px` | FLOAT | Estimated focal length (first image of the batch) |
+| `info` | STRING | Summary from the Space (model, resolution, depth range in meters, timings) |
 
-### 2 · Sequência de imagens (pasta → pasta)
+### 2 · Image sequence (folder → folder)
 
-Preencha `input_folder` com a pasta (caminho completo, ou relativo a `ComfyUI/input`). O node
-envia **cada arquivo original** ao Space, então o EXIF vai junto: a orientação é respeitada e a
-distância focal do EXIF é usada quando existe. As imagens seguem a ordem natural dos nomes
-(`frame_2` antes de `frame_10`).
+Set `input_folder` to the folder (full path, or relative to `ComfyUI/input`). The node sends **each
+original file** to the Space, so its EXIF goes along: orientation is respected and the EXIF focal
+length is used when present. Images are processed in natural name order (`frame_2` before
+`frame_10`).
 
-A saída vai para `ComfyUI/output/<output_subfolder>/` com **os mesmos nomes**:
+The output goes to `ComfyUI/output/<output_subfolder>/` with **the same names**:
 
-| `output_format` | Arquivo de saída |
+| `output_format` | Output file |
 |---|---|
-| `same_as_input` (padrão) | `.png` → PNG 16-bit · `.tif/.tiff` → TIFF 16-bit · `.jpg/.jpeg` → JPG 8-bit (q95) · `.webp` → WebP sem perdas · `.bmp` → BMP · `.heic/.heif` → PNG 16-bit |
-| `png16` | tudo em PNG 16-bit |
-| `png8` | tudo em PNG 8-bit |
+| `same_as_input` (default) | `.png` → 16-bit PNG · `.tif/.tiff` → 16-bit TIFF · `.jpg/.jpeg` → 8-bit JPG (q95) · `.webp` → lossless WebP · `.bmp` → BMP · `.heic/.heif` → 16-bit PNG |
+| `png16` | everything as 16-bit PNG |
+| `png8` | everything as 8-bit PNG |
 
-Extras opcionais: `save_color` grava `<nome>-color.png` (Turbo) e `save_npz` grava `<nome>.npz`
-(metros + focal). Se dois arquivos tiverem o mesmo nome com extensões diferentes (`a.jpg`, `a.png`),
-a extensão entra no nome (`a_jpg.jpg`, `a_png.png`) para nada ser sobrescrito.
+Optional extras: `save_color` writes `<name>-color.png` (Turbo) and `save_npz` writes `<name>.npz`
+(meters + focal length). If two files share a name with different extensions (`a.jpg`, `a.png`),
+the extension is added to the name (`a_jpg.jpg`, `a_png.png`) so nothing is overwritten.
 
-Com `skip_existing` (padrão), imagens que já têm depth na saída são puladas. Se a cota acabar no
-meio, o erro diz quantas foram gravadas; rodar de novo continua de onde parou. O node só roda de
-novo quando algo muda nas pastas de entrada ou de saída. A saída não pode ser a própria pasta de
-entrada.
+With `skip_existing` (default), images that already have a depth map in the output are skipped. If
+the quota runs out midway, the error says how many were written; running again resumes where it
+stopped. The node only re-runs when something changes in the input or output folders. The output
+cannot be the input folder itself.
 
-Saídas: `preview` (depth da primeira imagem), `output_folder`, `count` e `info`.
+Outputs: `preview` (depth of the first image), `output_folder`, `count` and `info`.
 
-### 3 · Vídeo
+### 3 · Video
 
-**Load Video** → `video` do node **Depth Pro 2 Video**. Também aceita o `VIDEO` do **Create
-Video** (uma sequência de `IMAGE` + fps, que assim ganha a suavização temporal do modo vídeo), ou
-um caminho em `video_path` (que tem prioridade).
+**Load Video** → `video` on the **Depth Pro 2 Video** node. It also accepts the `VIDEO` from
+**Create Video** (an `IMAGE` sequence + fps, which then gets the video mode's temporal smoothing),
+or a path in `video_path` (which takes priority).
 
-O resultado é `ComfyUI/output/<output_subfolder>/<nome>-depth.mp4`: H.264, mesmo fps e mesmo
-número de frames do original, e com `keep_audio` o áudio do original (copiado se o MP4 aceita o
-codec, convertido para AAC se não, por exemplo PCM de um `.mov`). Nada é sobrescrito: se o arquivo
-existir, vira `<nome>-depth_1.mp4`. A saída `depth_video` (tipo `VIDEO`) pode ir para **Save
-Video**, **Get Video Components** (frames como `IMAGE`) ou outros nodes de vídeo.
+The result is `ComfyUI/output/<output_subfolder>/<name>-depth.mp4`: H.264, same fps and frame count
+as the original and, with `keep_audio`, the original audio (stream-copied if MP4 accepts the codec,
+converted to AAC otherwise, e.g. PCM from a `.mov`). Nothing is overwritten: if the file exists, it
+becomes `<name>-depth_1.mp4`. The `depth_video` output (type `VIDEO`) can go to **Save Video**,
+**Get Video Components** (frames as `IMAGE`) or other video nodes.
 
-| Campo | Padrão | Efeito |
+| Field | Default | Effect |
 |---|---|---|
-| `model` | `depthpro2-l` | o padrão do Space para vídeo; H+ consome bem mais cota |
-| `max_resolution` | `Original (recomendado)` | `1920`, `1280`, `960`: muito mais rápido e barato |
-| `keep_audio` | sim | áudio do original nos MP4 de depth |
-| `output_mode` | `color+grayscale` | `color`: só o MP4 Turbo; `grayscale`: só o MP4 em cinza; os dois |
-| `invert_gray` | não | no MP4 em cinza, preto = perto |
-| `output_subfolder` | `depthpro2/video` | pasta dentro de `ComfyUI/output` (ou caminho completo) |
-| `step_timeout_seconds` | 900 | limite de **cada bloco** (fila + GPU), não do vídeo inteiro |
-| `retries` | 5 | novas tentativas por bloco em erros temporários |
+| `model` | `depthpro2-l` | the Space's default for video; H+ uses far more quota |
+| `max_resolution` | `Original (recomendado)` | `1920`, `1280`, `960`: much faster and cheaper |
+| `keep_audio` | on | original audio in the depth MP4s |
+| `output_mode` | `color+grayscale` | `color`: Turbo MP4 only; `grayscale`: grayscale MP4 only; or both |
+| `invert_gray` | off | in the grayscale MP4, black = near |
+| `output_subfolder` | `depthpro2/video` | folder inside `ComfyUI/output` (or a full path) |
+| `step_timeout_seconds` | 900 | limit for **each chunk** (queue + GPU), not for the whole video |
+| `retries` | 5 | retries per chunk on transient errors |
 
-**Vídeo em preto e branco.** O modo vídeo do Space só gera o MP4 colorido. Como ele pinta cada
-pixel com uma tabela fixa de 256 cores (`turbo` do matplotlib, a mesma do Space) sobre uma escala
-fixada no primeiro frame, o node desfaz a tabela localmente, na CPU, sem custo de GPU nem mudança no
-Space: cada cor volta ao índice 0–255 da profundidade inversa (branco = perto, preto = infinito), a
-mesma escala dos PNG 16-bit (índice / 256). O resultado é `<nome>-depth_gray.mp4` (H.264, CRF 16,
-mesmo fps e áudio) e a saída `depth_video_gray`. A conversão usa o ffmpeg (filtro `lut3d`) se ele
-existir, senão o PyAV do ComfyUI. Em testes com vídeo H.264 4:2:0 como o do Space, o erro ficou em
-±1 nível (de 256) nas áreas lisas e em poucos níveis nas bordas fortes de profundidade.
+**Black-and-white video.** The Space's video mode only produces the color MP4. Since it paints each
+pixel with a fixed 256-color table (matplotlib's `turbo`, the same one the Space uses) over a scale
+fixed on the first frame, the node undoes the table locally, on the CPU, with no GPU cost and no
+change to the Space: each color maps back to its 0–255 inverse-depth index (white = near, black =
+infinitely far), the same scale as the 16-bit PNGs (index / 256). The result is
+`<name>-depth_gray.mp4` (H.264, CRF 16, same fps and audio) and the `depth_video_gray` output. The
+conversion uses ffmpeg (`lut3d` filter) when available, otherwise ComfyUI's PyAV. In tests with
+4:2:0 H.264 video like the Space's, the error was ±1 level (out of 256) in smooth areas and a few
+levels at strong depth edges.
 
-O progresso (frames processados, %) aparece na barra do node e no console. **Cancel** no
-ComfyUI cancela o job também no Space. Se o Space parar no meio (cota esgotada, por exemplo), o
-MP4 parcial é salvo como `<nome>-depth_parcial.mp4` e o erro diz onde.
+Progress (frames processed, %) is shown on the node's progress bar and in the console. **Cancel**
+in ComfyUI also cancels the job on the Space. If the Space stops midway (quota exhausted, for
+example), the partial MP4 is saved as `<name>-depth_parcial.mp4` and the error says where.
 
-## Erros tratados
+## Error handling
 
-| Situação | Comportamento |
+| Situation | Behavior |
 |---|---|
-| Space dormindo / em build / iniciando | Espera até `wake_timeout_seconds`, mostrando o estado |
-| Space pausado, com erro de build/runtime, inexistente | Falha imediata com a causa |
-| Conexão caiu, 502/503/504, fila cheia, "No GPU was available" | Até `retries` novas tentativas (5 s, 10 s, 20 s …) |
-| Cota ZeroGPU esgotada | Falha imediata, sugerindo token/PRO/espera |
-| Memória da GPU do Space insuficiente | Falha imediata, sugerindo modelo menor ou `max_resolution` |
-| Modelo não carregado no Space | Falha listando os modelos disponíveis |
-| Endpoint/parâmetros do Space mudaram | Falha listando os endpoints encontrados |
-| Demora maior que `timeout_seconds` | Cancela o job no Space e falha |
+| Space sleeping / building / starting | Waits up to `wake_timeout_seconds`, showing the state |
+| Space paused, build/runtime error, not found | Fails immediately with the cause |
+| Connection dropped, 502/503/504, full queue, "No GPU was available" | Up to `retries` retries (5 s, 10 s, 20 s …) |
+| ZeroGPU quota exhausted | Fails immediately, suggesting a token/PRO/waiting |
+| Not enough GPU memory on the Space | Fails immediately, suggesting a smaller model or `max_resolution` |
+| Model not loaded on the Space | Fails, listing the available models |
+| Space endpoint/parameters changed | Fails, listing the endpoints found |
+| Takes longer than `timeout_seconds` | Cancels the job on the Space and fails |
 
-## Limitações conhecidas
+The node's own messages (status, errors, `info`) are in Portuguese.
 
-- **Cota ZeroGPU.** Cada imagem é uma chamada de GPU na sua cota diária. Pela estimativa do `app.py`,
-  o H+ reserva 45 s + 4 s por megapixel (máximo 120 s); o S, 15 s + 1 s/MP. Lotes grandes esgotam a
-  cota rápido; para muitas imagens prefira S/B ou `max_resolution` menor.
-- **Fila única.** Os endpoints de imagem e de blocos de vídeo do Space têm `concurrency_limit=1`:
-  chamadas do ComfyUI e da página web esperam umas pelas outras.
-- **EXIF/focal.** No node de imagem, o ComfyUI entrega pixels sem EXIF, então o Space estima a
-  focal pelo modelo (FOV). O node de sequência envia os arquivos originais e não tem essa limitação.
-- **Transparência.** O canal alfa é descartado; o Space trabalha em RGB.
-- **Profundidade métrica.** O ComfyUI não tem um tipo padrão para metros, por isso `depth` é o inverso
-  normalizado (o formato que ControlNet e previews esperam). Os metros reais ficam no NPZ
-  (`save_npz`, chaves `depth` e `focallength_px`).
-- **Upload.** A imagem vai como PNG sem perdas; fotos grandes (8–12 MP) geram uploads de 15–35 MB.
-- **Vídeo em cinza tem 8 bits.** O MP4 em cinza é reconstruído do Turbo, então tem 256 níveis e
-  pequenos erros nas bordas, onde o H.264 borra a cor. Para 16 bits por frame, extraia os frames e
-  use o node de sequência (cada frame vira uma chamada independente, sem a suavização temporal, e
-  custa mais cota).
-- **Conversão para cinza sem ffmpeg.** O caminho com ffmpeg foi testado de ponta a ponta; o caminho
-  só com PyAV usa a mesma tabela (testada), mas a codificação dele não pôde ser testada aqui. Em um
-  vídeo longo, a conversão leva alguns minutos na CPU.
-- **Vídeo longo.** Até 40 min (limite do Space), mas leva horas e consome muita cota; o ComfyUI
-  fica ocupado com esse node até o fim. Se o Space reiniciar no meio, o job se perde (o erro avisa)
-  e é preciso rodar de novo.
-- **Vídeo: transformações.** Um `VIDEO` cortado/aparado no ComfyUI é regravado em MP4 antes do envio;
-  o vídeo de saída sempre é MP4, mesmo que a entrada seja `.mov`/`.mkv`.
-- **Primeira chamada lenta.** Com o Space dormindo, acordar e carregar os 4 modelos leva minutos.
-- **Validação.** Os nodes foram testados contra um Space simulado com a mesma API do `app.py`
-  (endpoints de imagem e vídeo, parâmetros, estado de sessão, generator e arquivos) e com MP4 reais
-  para o áudio; a primeira execução real confirma a rede e a cota.
-- **Licença.** Os pesos do Depth Pro 2 são licenciados pela Apple apenas para pesquisa não comercial.
+## Known limitations
+
+- **ZeroGPU quota.** Each image is one GPU call against your daily quota. Per the `app.py`
+  estimate, H+ reserves 45 s + 4 s per megapixel (max 120 s); S, 15 s + 1 s/MP. Large batches use
+  up the quota quickly; for many images prefer S/B or a lower `max_resolution`.
+- **Single queue.** The Space's image and video-chunk endpoints have `concurrency_limit=1`: calls
+  from ComfyUI and from the web page wait for each other.
+- **EXIF/focal length.** In the image node, ComfyUI provides pixels without EXIF, so the Space
+  estimates the focal length with the model (FOV). The sequence node sends the original files and
+  does not have this limitation.
+- **Transparency.** The alpha channel is dropped; the Space works in RGB.
+- **Metric depth.** ComfyUI has no standard type for meters, so `depth` is the normalized inverse
+  depth (the format ControlNet and previews expect). Real meters are in the NPZ (`save_npz`, keys
+  `depth` and `focallength_px`).
+- **Upload.** Images are sent as lossless PNG; large photos (8–12 MP) mean 15–35 MB uploads.
+- **Grayscale video is 8-bit.** The grayscale MP4 is reconstructed from the Turbo video, so it has
+  256 levels and small errors at edges, where H.264 blurs color. For 16 bits per frame, extract the
+  frames and use the sequence node (each frame becomes an independent call, without temporal
+  smoothing, and costs more quota).
+- **Grayscale conversion without ffmpeg.** The ffmpeg path was tested end to end; the PyAV-only path
+  uses the same (tested) table, but its encoding step could not be tested. On a long video, the
+  conversion takes a few minutes on the CPU.
+- **Long videos.** Up to 40 min (the Space's limit), but it takes hours and a lot of quota; ComfyUI
+  stays busy with this node until it finishes. If the Space restarts midway, the job is lost (the
+  error says so) and must be run again.
+- **Video transformations.** A `VIDEO` trimmed/cropped in ComfyUI is re-encoded to MP4 before
+  upload; the output video is always MP4, even if the input is `.mov`/`.mkv`.
+- **Slow first call.** With the Space asleep, waking up and loading the 4 models takes minutes.
+- **Validation.** The nodes were tested against a simulated Space with the same API as `app.py`
+  (image and video endpoints, parameters, session state, generator and files) and with real MP4s for
+  audio; the first real run confirms network and quota.
+- **License.** Depth Pro 2 weights are licensed by Apple for non-commercial research only.
