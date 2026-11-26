@@ -1,0 +1,6 @@
+# Cliente oficial da API Gradio. O Space usa Gradio 6.x (sdk_version 6.32.0), atendido pela
+# série 2.x do gradio_client. Não instala torch nem o modelo: a inferência é remota.
+gradio_client>=2.0.0,<3.0
+# Já vem no ComfyUI (via transformers). Fica abaixo de 2.0 porque o transformers do ComfyUI
+# exige huggingface-hub>=1.5.0,<2.0; o node só usa get_token e get_space_runtime.
+huggingface_hub>=1.5.0,<2.0

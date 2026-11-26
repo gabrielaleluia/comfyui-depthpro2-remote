@@ -1,0 +1,431 @@
+{
+  "last_node_id": 8,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadImage",
+      "pos": [
+        40,
+        80
+      ],
+      "size": [
+        320,
+        330
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "example.png",
+        "image"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "DepthPro2Remote",
+      "pos": [
+        390,
+        80
+      ],
+      "size": [
+        380,
+        340
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "depth",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "depth_color",
+          "type": "IMAGE",
+          "links": [
+            3
+          ]
+        },
+        {
+          "name": "depth_mask",
+          "type": "MASK",
+          "links": null
+        },
+        {
+          "name": "focal_length_px",
+          "type": "FLOAT",
+          "links": null
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "DepthPro2Remote"
+      },
+      "widgets_values": [
+        "gabrielaleluia/depth-pro-2",
+        "depthpro2-h",
+        "Original (recomendado)",
+        "space",
+        false,
+        true,
+        600,
+        2,
+        false,
+        900
+      ]
+    },
+    {
+      "id": 3,
+      "type": "SaveImage",
+      "pos": [
+        800,
+        80
+      ],
+      "size": [
+        300,
+        300
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 2
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "depthpro2/image/depth"
+      ]
+    },
+    {
+      "id": 4,
+      "type": "PreviewImage",
+      "pos": [
+        1130,
+        80
+      ],
+      "size": [
+        300,
+        300
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 3
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 5,
+      "type": "DepthPro2RemoteSequence",
+      "pos": [
+        40,
+        560
+      ],
+      "size": [
+        420,
+        470
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "preview",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "output_folder",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "count",
+          "type": "INT",
+          "links": null
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "DepthPro2RemoteSequence"
+      },
+      "widgets_values": [
+        "C:/caminho/da/sequencia",
+        "depthpro2/sequence",
+        "same_as_input",
+        "gabrielaleluia/depth-pro-2",
+        "depthpro2-h",
+        "Original (recomendado)",
+        "space",
+        false,
+        true,
+        false,
+        false,
+        true,
+        600,
+        2,
+        900
+      ]
+    },
+    {
+      "id": 6,
+      "type": "PreviewImage",
+      "pos": [
+        490,
+        560
+      ],
+      "size": [
+        300,
+        300
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 7,
+      "type": "LoadVideo",
+      "pos": [
+        40,
+        1130
+      ],
+      "size": [
+        320,
+        380
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "video.mp4",
+        "image"
+      ]
+    },
+    {
+      "id": 8,
+      "type": "DepthPro2RemoteVideo",
+      "pos": [
+        390,
+        1130
+      ],
+      "size": [
+        400,
+        380
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "depth_video",
+          "type": "VIDEO",
+          "links": null
+        },
+        {
+          "name": "video_path",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "depth_video_gray",
+          "type": "VIDEO",
+          "links": null
+        },
+        {
+          "name": "gray_video_path",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "DepthPro2RemoteVideo"
+      },
+      "widgets_values": [
+        "gabrielaleluia/depth-pro-2",
+        "depthpro2-l",
+        "Original (recomendado)",
+        true,
+        "depthpro2/video",
+        900,
+        5,
+        "",
+        900,
+        "color+grayscale",
+        false
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      1,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      5,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      5,
+      7,
+      0,
+      8,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "1 · Imagem ou lote (IMAGE) → Save Image",
+      "bounding": [
+        20,
+        0,
+        1440,
+        450
+      ],
+      "color": "#3f789e",
+      "font_size": 24
+    },
+    {
+      "title": "2 · Sequência de imagens: pasta → pasta (mesmos nomes e formatos) — Ctrl+M para ativar",
+      "bounding": [
+        20,
+        480,
+        1440,
+        580
+      ],
+      "color": "#8A8",
+      "font_size": 24
+    },
+    {
+      "title": "3 · Vídeo → <nome>-depth.mp4 (cor) e <nome>-depth_gray.mp4 (cinza), mesmo fps e áudio — Ctrl+M para ativar",
+      "bounding": [
+        20,
+        1090,
+        1440,
+        450
+      ],
+      "color": "#a1309b",
+      "font_size": 24
+    }
+  ],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
