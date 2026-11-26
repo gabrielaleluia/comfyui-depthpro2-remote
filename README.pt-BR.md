@@ -54,6 +54,7 @@ comfyui-depthpro2-remote/
 ├── pyproject.toml           metadados (ComfyUI Registry / Manager)
 ├── config.example.json      modelo de configuração (copie para config.json)
 ├── .gitignore               mantém config.json (token) fora do git
+├── LICENSE                  MIT (só o código deste repositório)
 ├── README.md / README.pt-BR.md
 └── workflows/
     └── depthpro2_remote_image_sequence_video.json    imagem, sequência de imagens e vídeo num workflow só
@@ -241,4 +242,45 @@ MP4 parcial é salvo como `<nome>-depth_parcial.mp4` e o erro diz onde.
 - **Validação.** Os nodes foram testados contra um Space simulado com a mesma API do `app.py`
   (endpoints de imagem e vídeo, parâmetros, estado de sessão, generator e arquivos) e com MP4 reais
   para o áudio; a primeira execução real confirma a rede e a cota.
-- **Licença.** Os pesos do Depth Pro 2 são licenciados pela Apple apenas para pesquisa não comercial.
+- **Licença.** Os pesos do Depth Pro 2 são licenciados pela Apple apenas para pesquisa não comercial (veja abaixo).
+
+## Licença
+
+- **Este repositório** (os nodes do ComfyUI): MIT, veja o [`LICENSE`](LICENSE). Não contém
+  código da Apple nem pesos do modelo; só conversa com um Space do Hugging Face pela API Gradio.
+- **Código do Depth Pro 2** (Apple): roda dentro do Space, que instala o pacote oficial
+  `depth_pro_2` da Apple. Está sob a licença da Apple, no arquivo
+  [`LICENSE`](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE) do
+  repositório oficial.
+- **Pesos do modelo** (Apple): baixados pelo Space das fontes oficiais da Apple (os repositórios
+  `apple/DepthPro2-*` no Hugging Face Hub, ou a CDN da Apple) e não redistribuídos aqui. Estão sob a
+  Apple Machine Learning Research Model license
+  ([`LICENSE_MODEL`](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL)),
+  que permite **apenas pesquisa científica não comercial e uso acadêmico**. Todo depth map
+  devolvido por estes nodes vem desses pesos, então leia o `LICENSE_MODEL` antes de qualquer outro uso.
+
+Este projeto é independente e não é afiliado, patrocinado nem endossado pela Apple.
+
+## Créditos
+
+O Depth Pro 2 é da Apple ML Research:
+[Depth Pro 2: Sharp and Temporally Consistent Metric Monocular Depth](https://arxiv.org/abs/2611.26603)
+· [código oficial](https://github.com/apple-aiml-research/ml-depth-pro-2).
+
+```bibtex
+@article{DepthPro2:2026:arxiv,
+  title   = {Depth Pro 2: Sharp and Temporally Consistent Metric Monocular Depth},
+  author  = {Peiyun Hu and Marko Mihajlovic and Lyndon Duong and Lahav Lipson and Wei Dong and Ama{\"e}l Delaunoy and Stephan R. Richter and Vladlen Koltun},
+  journal = {arXiv preprint arXiv:2611.26603},
+  year    = {2026}
+}
+```
+
+Também usados:
+
+- [Colormap Turbo](https://research.google/blog/turbo-an-improved-rainbow-colormap-for-visualization/)
+  do Google (Apache-2.0), na amostragem do matplotlib: a tabela de 256 cores que o Space usa no
+  vídeo de profundidade, embutida no `turbo_gray.py` para convertê-lo de volta para cinza.
+- [Gradio](https://www.gradio.app/) / `gradio_client`, e os [Spaces](https://huggingface.co/spaces)
+  do Hugging Face com ZeroGPU, que fornecem a GPU remota.
+- [ComfyUI](https://github.com/comfyanonymous/ComfyUI).
