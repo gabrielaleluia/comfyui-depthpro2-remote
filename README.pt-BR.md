@@ -12,6 +12,12 @@ resultados: **nenhum modelo é carregado localmente e a VRAM local não é usada
 | **Depth Pro 2 Image Sequence (Hugging Face Space)** | pasta de imagens | pasta com **os mesmos nomes e formatos** (PNG→PNG 16-bit, TIFF→TIFF 16-bit, JPG→JPG, ...) | `/run`, um arquivo por chamada |
 | **Depth Pro 2 Video (Hugging Face Space)** | `VIDEO` (Load Video, Create Video) ou caminho | `<nome>-depth.mp4` (cor) e/ou `<nome>-depth_gray.mp4` (cinza), **mesmo fps, áudio original** + saídas `VIDEO` | `/start_video` + `/step_video` |
 
+## Exemplo
+
+https://github.com/user-attachments/assets/c31a4087-0e5e-4cf3-b2b1-1eabd1c6a5b0
+
+*Depth Pro 2 rodando no ComfyUI com estes nodes, com toda a inferência no Space do Hugging Face.*
+
 ## Como funciona
 
 ```
